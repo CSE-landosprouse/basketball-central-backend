@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const Joi = require("joi");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -100,6 +101,17 @@ const teams = [
     }
 ];
 
+const teamValidationSchema = Joi.object({
+    name: Joi.string().min(2).max(60).required(),
+    city: Joi.string().min(2).max(80).required(),
+    conference: Joi.string()
+        .valid("Eastern Conference", "Western Conference")
+        .required(),
+    arena: Joi.string().min(2).max(80).required(),
+    championships: Joi.number().integer().min(0).max(30).required(),
+    logo: Joi.string().uri().required()
+});
+
 async function connectToDatabase() {
     try {
         await mongoose.connect(mongoUri);
@@ -125,6 +137,29 @@ async function connectToDatabase() {
 
 app.get("/api/teams", (req, res) => {
     res.json(teams);
+});
+
+app.post("/api/teams", (req, res) => {
+    const validation = teamValidationSchema.validate(req.body);
+
+    if (validation.error) {
+        return res.status(400).json({
+            successful: false,
+            error: validation.error.details[0].message
+        });
+    }
+
+    const newTeam = {
+        _id: teams.length + 1,
+        ...validation.value
+    };
+
+    teams.push(newTeam);
+
+    res.status(201).json({
+        successful: true,
+        team: newTeam
+    });
 });
 
 app.listen(PORT, () => {

@@ -112,6 +112,8 @@ const teamValidationSchema = Joi.object({
     logo: Joi.string().uri().required()
 });
 
+const idValidationSchema = Joi.number().integer().positive().required();
+
 async function connectToDatabase() {
     try {
         await mongoose.connect(mongoUri);
@@ -150,7 +152,7 @@ app.post("/api/teams", (req, res) => {
     }
 
     const newTeam = {
-        _id: teams.length + 1,
+        _id: Math.max(...teams.map((team) => team._id), 0) + 1,
         ...validation.value
     };
 
@@ -159,6 +161,76 @@ app.post("/api/teams", (req, res) => {
     res.status(201).json({
         successful: true,
         team: newTeam
+    });
+});
+
+app.put("/api/teams/:id", (req, res) => {
+    const teamId = Number(req.params.id);
+    const idValidation = idValidationSchema.validate(teamId);
+
+    if (idValidation.error) {
+        return res.status(400).json({
+            successful: false,
+            error: "A valid team ID is required."
+        });
+    }
+
+    const validation = teamValidationSchema.validate(req.body);
+
+    if (validation.error) {
+        return res.status(400).json({
+            successful: false,
+            error: validation.error.details[0].message
+        });
+    }
+
+    const teamIndex = teams.findIndex((team) => team._id === teamId);
+
+    if (teamIndex === -1) {
+        return res.status(404).json({
+            successful: false,
+            error: "Team not found."
+        });
+    }
+
+    const updatedTeam = {
+        _id: teamId,
+        ...validation.value
+    };
+
+    teams[teamIndex] = updatedTeam;
+
+    res.status(200).json({
+        successful: true,
+        team: updatedTeam
+    });
+});
+
+app.delete("/api/teams/:id", (req, res) => {
+    const teamId = Number(req.params.id);
+    const idValidation = idValidationSchema.validate(teamId);
+
+    if (idValidation.error) {
+        return res.status(400).json({
+            successful: false,
+            error: "A valid team ID is required."
+        });
+    }
+
+    const teamIndex = teams.findIndex((team) => team._id === teamId);
+
+    if (teamIndex === -1) {
+        return res.status(404).json({
+            successful: false,
+            error: "Team not found."
+        });
+    }
+
+    const deletedTeam = teams.splice(teamIndex, 1)[0];
+
+    res.status(200).json({
+        successful: true,
+        team: deletedTeam
     });
 });
 
